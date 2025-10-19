@@ -1,0 +1,27 @@
+pipeline {
+    agent any
+
+    stages {
+        stage('Submit Stack') {
+            steps {
+                // This assumes your CloudFormation YAML file is named 01_s3cft.yml
+                sh '''
+                    echo "Validating CloudFormation template..."
+                    aws cloudformation validate-template --template-body file://01_s3cft.yml
+
+                    echo "Deploying S3 CloudFormation stack..."
+                    aws cloudformation create-stack \
+                        --stack-name MyS3Stack \
+                        --template-body file://01_s3cft.yml \
+                        --region us-east-1 \
+                        --capabilities CAPABILITY_NAMED_IAM
+
+                    echo "Waiting for stack creation to complete..."
+                    aws cloudformation wait stack-create-complete --stack-name MyS3Stack
+
+                    echo "✅ S3 Stack successfully created!"
+                '''
+            }
+        }
+    }
+}
