@@ -2,26 +2,49 @@ pipeline {
     agent any
 
     stages {
-        stage('Submit Stack') {
+        stage('Validate Template') {
             steps {
-                // This assumes your CloudFormation YAML file is named 01_s3cft.yml
                 sh '''
                     echo "Validating CloudFormation template..."
                     aws cloudformation validate-template --template-body file://01_s3cft.yml
+                '''
+            }
+        }
 
-                    echo "Deploying S3 CloudFormation stack..."
-                    aws cloudformation create-stack \
+        stage('Create Stack') {
+            steps {
+                sh '''
+                    echo "Deploying CloudFormation stack..."
+                    aws cloudformation deploy \
                         --stack-name MyS3Stack \
-                        --template-body file://01_s3cft.yml \
+                        --template-file 01_s3cft.yml \
                         --region us-east-1 \
                         --capabilities CAPABILITY_NAMED_IAM
+                '''
+            }
+        }
 
-                    echo "Waiting for stack creation to complete..."
-                    aws cloudformation wait stack-create-complete --stack-name MyS3Stack
-
-                    echo "✅ S3 Stack successfully created!"
+        stage('Delete Stack') {
+            steps {
+                input message: "⚠️ Do you really want to DELETE the CloudFormation stack?", ok: "Yes, Delete"
+                sh '''
+                    echo "Deleting CloudFormation stack..."
+                    aws cloudformation delete-stack --stack-name MyS3Stack --region us-east-1
+                    echo "Waiting for stack deletion to complete..."
+                    aws cloudformation wait stack-delete-complete --stack-name MyS3Stack
+                    echo "✅ Stack deletion successful!"
                 '''
             }
         }
     }
+
+    post {
+        success {
+            echo "🎯 Pipeline completed successfully."
+        }
+        failure {
+            echo "❌ Something went wrong — check the logs."
+        }
+    }
 }
+
